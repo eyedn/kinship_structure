@@ -6,11 +6,11 @@
 # Mooney Lab
 # kinship_structure
 # ___
-# cohort.pair.labels.R
+# sample.degree.sex.R
 # ______________________________________________________________________________
 
 
-cohort.pair.labels <- function() {
-  c("Child–child", "Parent–parent", "Grandparent–grandparent",
-    "Child–parent", "Child–grandparent", "Parent–grandparent")
+sample.degree.sex <- function(population.size) {
+  if (population.size %% 2 != 0) stop("Dioecious cohorts require even N")
+  sample(rep(c("female", "male"), each = population.size / 2))
 }

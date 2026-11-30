@@ -22,14 +22,21 @@ render.degree.figures <- function(result, output.dir, width = 1400L,
   temporary <- tempfile("degree_frames_")
   dir.create(temporary)
   on.exit(unlink(temporary, recursive = TRUE), add = TRUE)
+  plots <- list()
   # Rendering stays sequential so a large final pair store is never exported.
   for (metric in c("steps", "relationship")) {
     for (selection in c("first10", "snapshots")) {
       selected <- if (selection == "first10") early else snapshots
       plot <- plot.degree.histograms(result[[metric]], result$generations,
                                       selected, TRUE, metric)
-      ggplot2::ggsave(file.path(output.dir, paste0(metric, "_", selection,
-                                                  "_faceted.png")), plot,
+      if (!is.null(result$scheme)) plot <- plot + ggplot2::labs(
+        subtitle = paste0("N = ", result$population.size, "; ",
+          if (result$scheme == "monogamous") "Monogamous" else
+            "Not strictly monogamous"))
+      name <- paste0(metric, "_", selection, "_faceted")
+      plots[[name]] <- plot
+      saveRDS(plot, file.path(output.dir, paste0(name, ".rds")))
+      ggplot2::ggsave(file.path(output.dir, paste0(name, ".png")), plot,
                      width = 22, height = max(8, 5.5 * ceiling(
                        length(selected) / 2)), units = "in", dpi = 150,
                      limitsize = FALSE, bg = "white")
@@ -51,5 +58,6 @@ render.degree.figures <- function(result, output.dir, width = 1400L,
                          paste0(metric, "_histogram.gif")), format = "gif")
     rm(images, animation)
   }
-  invisible(list(early = early, snapshots = snapshots, frames = frames))
+  invisible(list(early = early, snapshots = snapshots, frames = frames,
+                 plots = plots))
 }

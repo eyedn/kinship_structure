@@ -10,13 +10,23 @@
 # ______________________________________________________________________________
 
 
-advance.degree.state <- function(state, parents) {
+advance.degree.state <- function(state, parents,
+                                 sex = sample.degree.sex(nrow(parents))) {
   generation <- max(state$individuals$generation) + 1L
   previous <- state$individuals$id[
     state$individuals$generation == generation - 1L]
   if (!is.matrix(parents) || ncol(parents) != 2L || nrow(parents) < 2L ||
       anyNA(parents) || any(!parents %in% previous) ||
       any(parents[, 1] == parents[, 2])) stop("Invalid parent assignments")
+  mother <- match(parents[, 1], state$individuals$id)
+  father <- match(parents[, 2], state$individuals$id)
+  if (any(state$individuals$sex[mother] != "female") ||
+      any(state$individuals$sex[father] != "male") ||
+      length(sex) != nrow(parents) || anyNA(sex) ||
+      sum(sex == "female") != nrow(parents) / 2 ||
+      sum(sex == "male") != nrow(parents) / 2) {
+    stop("Invalid parental/cohort sex")
+  }
   # State owns its environment. Advancing consumes it and frees expired tiles.
   keep <- state$individuals$generation >= generation - 2L
   expired <- vapply(state$blocks, function(x) x$generation < generation - 2L,
@@ -89,7 +99,7 @@ advance.degree.state <- function(state, parents) {
   }
   state$blocks <- all.blocks
   state$individuals <- rbind(state$individuals,
-    data.frame(id = ids, generation = generation,
+    data.frame(id = ids, generation = generation, sex = sex,
                parent.1 = parents[, 1], parent.2 = parents[, 2]))
   sizes <- lengths(lapply(all.blocks, `[[`, "ids"))
   state$block.index <- rep(seq_along(sizes), sizes)

@@ -27,6 +27,7 @@ initialize.degree.state <- function(population.size, block.size = 512L) {
     }
   }
   list(individuals = data.frame(id = seq_len(population.size), generation = 0L,
+                                sex = sample.degree.sex(population.size),
                                 parent.1 = NA_integer_, parent.2 = NA_integer_),
        blocks = blocks, tiles = tiles, block.size = block.size,
        block.index = rep(seq_along(groups), lengths(groups)),

@@ -10,9 +10,9 @@
 # ______________________________________________________________________________
 
 
-make.degree.config <- function(generations = 100L,
-                               population.sizes = c(100L, 1000L, 10000L,
-                                                    100000L),
+make.degree.config <- function(generations = 50L,
+                               population.sizes = c(100L, 250L, 500L, 750L,
+                                 1000L, 2500L, 5000L, 7500L, 10000L),
                                seed = 1L,
                                output.dir = "~/scratch/kinship_structure",
                                fps = 25L, block.size = 512L) {
@@ -34,7 +34,7 @@ make.degree.config <- function(generations = 100L,
       anyNA(population.sizes) || any(!is.finite(population.sizes)) ||
       any(population.sizes < 2 | population.sizes != floor(population.sizes)) ||
       any(population.sizes > floor(.Machine$integer.max / 3)) ||
-      anyDuplicated(population.sizes)) {
+      anyDuplicated(population.sizes) || any(population.sizes %% 2 != 0)) {
     stop("Invalid independent population sizes")
   }
   if (!is.character(output.dir) || length(output.dir) != 1L ||

@@ -15,7 +15,8 @@ degree.estimates <- function(config, population.size) {
   bytes <- 2 * choose(active, 2)
   list(max.active.size = active, pair.bytes = bytes,
        temporary.bytes = 256 * as.double(config$block.size)^2,
-       # Uncompressed RDS plus conservative text, parent and figure allowances.
-       output.bytes = bytes + 100 * population.size * config$generations +
-         2e8 + 2e6 * config$generations)
+       # Uncompressed numeric tables; Snappy size depends on their contents.
+       output.bytes = 32 * choose(active, 2) +
+         32 * population.size * config$generations +
+         64 * 2 * 255 * config$generations + 1e6)
 }

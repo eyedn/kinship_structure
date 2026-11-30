@@ -6,12 +6,12 @@
 # Mooney Lab
 # kinship_structure
 # ___
-# save.static.plot.R
+# degree.task.mapping.R
 # ______________________________________________________________________________
 
 
-save.static.plot <- function(job) {
-  ggplot2::ggsave(job$path, plot = job$plot, width = job$width,
-                  height = job$height, dpi = 150, bg = "white")
-  invisible(job$path)
+degree.task.mapping <- function(config) {
+  data.frame(population.size = rep(config$population.sizes, each = 2L),
+    scheme = rep(c("monogamous", "nonmonogamous"),
+                 length(config$population.sizes)))
 }

@@ -12,7 +12,9 @@
 
 run.degree.simulation <- function(config = make.degree.config(),
                                   population.size =
-                                    config$population.sizes[1]) {
+                                    config$population.sizes[1],
+                                  scheme = "monogamous") {
+  scheme <- match.arg(scheme, c("monogamous", "nonmonogamous"))
   config <- do.call(make.degree.config, config)
   if (length(population.size) != 1L ||
       !population.size %in% config$population.sizes) {
@@ -36,18 +38,25 @@ run.degree.simulation <- function(config = make.degree.config(),
   RNGkind("Mersenne-Twister", "Inversion", "Rejection")
   set.seed(config$seed)
   state <- initialize.degree.state(population.size, config$block.size)
-  steps <- relationship <- summaries <- parents <- vector("list",
+  newest.steps <- newest.relationship <- mating.pairs <-
+    steps <- relationship <- summaries <- parents <- vector("list",
                                                          config$generations)
   start <- proc.time()[["elapsed"]]
   for (g in seq.int(0L, config$generations - 1L)) {
     if (g > 0L) {
-      previous <- state$individuals$id[state$individuals$generation == g - 1L]
-      assignments <- sample.parents(previous, population.size)
-      state <- advance.degree.state(state, assignments)
+      previous <- state$individuals[
+        state$individuals$generation == g - 1L, ]
+      sampled <- sample.parents(previous, population.size, scheme)
+      mating.pairs[[g + 1L]] <- data.frame(generation = g,
+                                          sampled$mating.pairs)
+      state <- advance.degree.state(state, sampled$parents)
     }
     parents[[g + 1L]] <- tail(state$individuals, population.size)
     steps[[g + 1L]] <- summarize.degree.state(state, "steps")
     relationship[[g + 1L]] <- summarize.degree.state(state, "relationship")
+    newest.steps[[g + 1L]] <- summarize.degree.state(state, "steps", "newest")
+    newest.relationship[[g + 1L]] <- summarize.degree.state(
+      state, "relationship", "newest")
     cohorts <- table(state$individuals$generation)
     summaries[[g + 1L]] <- data.frame(
       generation = g, label = paste0("G", g),
@@ -63,8 +72,13 @@ run.degree.simulation <- function(config = make.degree.config(),
     maximum <- max(c(0, data$degree[is.finite(data$degree) & data$count > 0]))
     data[data$degree <= maximum | is.infinite(data$degree), ]
   }
-  list(config = config, population.size = population.size,
+  list(config = config, population.size = population.size, scheme = scheme,
        final.state = state, parents = do.call(rbind, parents),
        generations = do.call(rbind, summaries), steps = trim(steps),
-       relationship = trim(relationship))
+       relationship = trim(relationship),
+       newest.steps = trim(newest.steps),
+       newest.relationship = trim(newest.relationship),
+       mating.pairs = if (config$generations > 1L)
+         do.call(rbind, mating.pairs) else data.frame(generation = integer(),
+           mother = numeric(), father = numeric(), offspring.count = integer()))
 }
