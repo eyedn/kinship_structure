@@ -1,5 +1,5 @@
 outputs/
-tests/artifacts/
+tests/
 .Rhistory
 .RData
 archive/

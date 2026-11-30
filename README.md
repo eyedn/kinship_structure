@@ -204,18 +204,22 @@ and matching ggplot RDS files:
   shared by both metrics. Missing events have `NA` event times and explicit
   `censored = TRUE` in `event_statistics.parquet`. Hollow upward triangles
   labeled `>49` (or the custom last generation) show censoring; lines do not
-  cross censored points.
+  cross censored points. Both schemes use the same population-size coordinates;
+  circular legend symbols identify their colors.
 - `final_steps_active`, `final_steps_newest`, `final_relationship_active`, and
-  `final_relationship_newest`: side-by-side scheme boxplots with connected
-  scheme medians. `boxplot_statistics.parquet` stores exact type-7 weighted
+  `final_relationship_newest`: side-by-side scheme violins, each containing a
+  narrow boxplot. Violins use count-weighted Gaussian densities with a bandwidth
+  of 0.5 degree and equal maximum widths, including single-valued distributions.
+  `boxplot_statistics.parquet` stores exact type-7 weighted
   quartiles and 1.5-IQR whiskers computed from counts without expanding pairs.
-  `Inf` is excluded from box statistics and annotated as Unrelated counts and
-  percentages. Empty finite distributions have no box or median. Outlier
+  `Inf` is excluded from finite distributions and annotated as Unrelated counts
+  and percentages. Empty finite distributions have no violin or boxplot. Outlier
   points are omitted.
 
 Comparisons use ascending, equally spaced N categories, linear axes, and
-consistent offsets and colors: blue for monogamous, vermilion for not strictly
-monogamous. Version-1 batches at `N_<size>/` still produce their existing plots,
+side-by-side final distributions and consistent colors: blue for monogamous,
+vermilion for not strictly monogamous. Version-1 batches at `N_<size>/` still
+produce their existing plots,
 including historical odd N. They receive no invented scheme labels,
 newest-cohort summaries, or comparison plots. Mixed/incomplete batches fail
 preflight.

@@ -24,7 +24,13 @@ boxes <- do.call(rbind, lapply(c("steps", "relationship"), function(metric) {
     generation = 49L, ymin = 1, lower = 2, middle = 3, upper = 4, ymax = 5,
     unrelated.count = 449985000, unrelated.percentage = 100)
 }))
-plots <- plot.degree.comparisons(list(events = events, boxes = boxes))
+counts <- do.call(rbind, lapply(seq_len(nrow(boxes)), function(i) {
+  data.frame(boxes[i, c("population.size", "scheme", "view", "metric")],
+    generation = 49L, degree = c(1:5, Inf),
+    count = c(1, 2, 4, 2, 1, boxes$unrelated.count[i]), row.names = NULL)
+}))
+plots <- plot.degree.comparisons(list(events = events, boxes = boxes,
+                                     counts = counts))
 for (name in names(plots)[startsWith(names(plots), "final_")]) {
   built <- ggplot2::ggplot_build(plots[[name]])
   text <- built$data[[3]]

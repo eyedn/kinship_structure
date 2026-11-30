@@ -16,8 +16,9 @@ plot.degree.comparisons <- function(statistics) {
   schemes <- c("monogamous", "nonmonogamous")
   colors <- c(monogamous = "#0072B2", nonmonogamous = "#D55E00")
   labels <- c("Monogamous", "Not strictly monogamous")
-  position <- function(data) {
-    data$x <- match(data$population.size, sizes) +
+  position <- function(data, offset = FALSE) {
+    data$x <- match(data$population.size, sizes)
+    if (offset) data$x <- data$x +
       ifelse(data$scheme == "monogamous", -.16, .16)
     data[order(match(data$scheme, schemes), data$x), ]
   }
@@ -50,31 +51,55 @@ plot.degree.comparisons <- function(statistics) {
     plot <- ggplot2::ggplot(events,
       ggplot2::aes(x, display.y, color = scheme)) +
       ggplot2::geom_segment(data = lines,
-        ggplot2::aes(x = x, xend = xend, y = y, yend = yend)) +
-      ggplot2::geom_point(data = events[!events$censored, ], size = 2.5) +
+        ggplot2::aes(x = x, xend = xend, y = y, yend = yend),
+        show.legend = FALSE) +
+      ggplot2::geom_point(data = events[!events$censored, ], size = 2.5,
+        show.legend = TRUE) +
       ggplot2::geom_point(data = events[events$censored, ],
-        shape = 2, size = 3, stroke = 1) +
+        shape = 2, size = 3, stroke = 1, show.legend = FALSE) +
       ggplot2::geom_text(data = events[events$censored, ],
         ggplot2::aes(label = censor.label), vjust = -.8, show.legend = FALSE) +
       ggplot2::scale_y_continuous(limits = c(0, NA),
-        expand = ggplot2::expansion(mult = c(.02, .12)))
+        expand = ggplot2::expansion(mult = c(.02, .12))) +
+      ggplot2::guides(colour = ggplot2::guide_legend(
+        override.aes = list(shape = 19)))
     plots[[paste0("event_", view)]] <- style(plot, view,
       "First generation with zero Unrelated pairs")
     for (metric in c("steps", "relationship")) {
       boxes <- position(statistics$boxes[statistics$boxes$view == view &
-                                           statistics$boxes$metric == metric, ])
+        statistics$boxes$metric == metric, ], offset = TRUE)
       boxes$annotation <- sprintf("Unrelated\n%s\n(%.2f%%)",
         format(boxes$unrelated.count, scientific = FALSE, trim = TRUE),
         boxes$unrelated.percentage)
       boxes$annotation.vjust <- ifelse(boxes$scheme == "monogamous", 1.1, 2.5)
       finite <- boxes[is.finite(boxes$middle), ]
-      lines <- segments(boxes, "middle")
+      violins <- data.frame(x = numeric(), y = numeric(), scheme = character(),
+                            group = integer())
+      counts <- statistics$counts
+      if (!is.null(counts)) {
+        counts <- position(counts[counts$view == view &
+          counts$metric == metric, ], offset = TRUE)
+        groups <- split(counts, counts$x)
+        for (group in seq_along(groups)) {
+          histogram <- groups[[group]]
+          density <- degree.violin.density(histogram)
+          if (!nrow(density)) next
+          violins <- rbind(violins, data.frame(
+            x = c(histogram$x[1] - .14 * density$width,
+                  histogram$x[1] + .14 * rev(density$width)),
+            y = c(density$degree, rev(density$degree)),
+            scheme = histogram$scheme[1], group = group))
+        }
+      }
       plot <- ggplot2::ggplot(boxes, ggplot2::aes(x = x, color = scheme)) +
-        ggplot2::geom_boxplot(data = finite, stat = "identity", width = .26,
+        ggplot2::geom_polygon(data = violins,
+          ggplot2::aes(y = y, fill = scheme, group = group),
+          alpha = .2, show.legend = FALSE) +
+        ggplot2::scale_fill_manual(values = colors, guide = "none") +
+        ggplot2::geom_boxplot(data = finite, stat = "identity", width = .08,
           ggplot2::aes(group = x, ymin = ymin, lower = lower, middle = middle,
-                       upper = upper, ymax = ymax), outlier.shape = NA) +
-        ggplot2::geom_segment(data = lines,
-          ggplot2::aes(xend = xend, y = y, yend = yend)) +
+                       upper = upper, ymax = ymax), outlier.shape = NA,
+          fill = "white") +
         ggplot2::geom_text(ggplot2::aes(y = Inf, label = annotation,
           vjust = annotation.vjust), size = 2.5, show.legend = FALSE) +
         ggplot2::scale_y_continuous(limits = c(0, NA),
