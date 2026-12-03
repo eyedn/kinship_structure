@@ -108,51 +108,22 @@ first.files <- list.files(first$output.dir, recursive = TRUE, full.names = TRUE)
 first.hashes <- tools::md5sum(first.files)
 second <- analyze.degree.batch(batch, width = 300, height = 200)
 stopifnot(first$output.dir != second$output.dir,
-          dir.exists(first$output.dir), length(first$plots[["N_4/monogamous"]]) == 4,
-          length(first$comparison.plots) == 6,
-          length(first$relationship.plots) == 0,
-          length(first$ibd.plots) == 2,
-          identical(first$ibd, second$ibd))
-for (combination in names(first$plots)) {
-  for (metric in c("steps", "relationship")) {
-    for (selection in c("first10", "snapshots")) stopifnot(file.exists(
-      file.path(first$output.dir, combination,
-        paste0(metric, "_", selection, "_faceted.png"))))
-    stopifnot(file.exists(file.path(first$output.dir, combination,
-      paste0(metric, "_histogram.gif"))))
-  }
-  for (plot.name in names(first$ibd.plots[[combination]]))
-    stopifnot(inherits(first$ibd.plots[[combination]][[plot.name]], "ggplot"))
-}
-for (name in c("relationship_timeseries_statistics", "ibd_settings",
-  "ibd_parameters", "ibd_segment_totals", "ibd_length_histograms")) {
-  path <- file.path(first$output.dir, paste0(name, ".parquet"))
-  stopifnot(file.exists(path), nrow(nanoparquet::read_parquet(path)) > 0)
-}
-saved.histograms <- nanoparquet::read_parquet(
-  file.path(first$output.dir, "ibd_length_histograms.parquet"))
-stopifnot(identical(saved.histograms$expected.count,
-  first$ibd$histograms$expected.count),
-  !any(file.exists(file.path(first$output.dir, paste0(c(
-    "relationship_mode_timeseries", "unrelated_percentage_timeseries",
-    "relationship_timeseries_n1000"), ".png")))))
+  dir.exists(first$output.dir), !length(first$plots),
+  !length(first$relationship.plots),
+  !any(grepl("ibd", names(first), ignore.case = TRUE)))
+path <- file.path(first$output.dir, "relationship_timeseries_statistics.parquet")
+stopifnot(file.exists(path), nrow(nanoparquet::read_parquet(path)) > 0)
 figures <- list.files(first$output.dir, recursive = TRUE, full.names = TRUE)
-stopifnot(sum(grepl("\\.png$", figures)) == 18,
-          sum(grepl("\\.rds$", figures)) == 18,
-          sum(grepl("\\.gif$", figures)) == 4)
-for (path in figures[grepl("\\.rds$", figures)]) {
-  stopifnot(inherits(readRDS(path), "ggplot"))
-}
+stopifnot(length(figures) == 1, !any(grepl("ibd", figures, ignore.case = TRUE)))
 # Source ignores commandArgs(); the caller environment can set the default.
 source.env <- new.env(parent = globalenv())
 source.env$DEFAULT.DEGREE.BATCH.DIR <- normalizePath(batch)
 source("analyze_simulated_kinship_degrees.R",
          local = source.env)
 stopifnot(length(source.env$SUMMARIES) == 2,
-          length(source.env$COMPARISON.PLOTS) == 6,
-          length(source.env$IBD.PLOTS) == 2,
-          length(source.env$RELATIONSHIP.PLOTS) == 0,
-          source.env$IBD$settings$genome.length.cm == 250)
+  !length(source.env$RELATIONSHIP.PLOTS),
+  !exists("IBD", envir = source.env, inherits = FALSE),
+  !exists("DEFAULT.IBD.SETTINGS", envir = source.env, inherits = FALSE))
 stopifnot(identical(tools::md5sum(simulation.files), simulation.hashes),
   identical(tools::md5sum(first.files), first.hashes))
 cat("Analysis reruns, static plot objects and sourced execution: PASS\n")
@@ -179,8 +150,7 @@ nanoparquet::write_parquet(reference$final.pairs,
   file.path(legacy, "final_pairs", "part-00000001.parquet"))
 old <- analyze.degree.batch(dirname(legacy), width = 300, height = 200)
 stopifnot(identical(names(old$summaries), "N_4"),
-  is.null(old$summaries$N_4$scheme), is.null(old$statistics$events),
-  !length(old$comparison.plots), length(old$plots$N_4) == 4,
+  is.null(old$summaries$N_4$scheme), !length(old$plots),
   isTRUE(all.equal(old$summaries$N_4$steps, reference$steps,
                         check.attributes = FALSE)))
 # Founders-only historical odd N is valid and receives no new labels.
@@ -217,19 +187,24 @@ for (scheme in c("monogamous", "nonmonogamous")) {
 }
 source.env$DEFAULT.DEGREE.BATCH.DIR <- normalizePath(n1000.batch)
 source("analyze_simulated_kinship_degrees.R", local = source.env)
-stopifnot(identical(names(source.env$RELATIONSHIP.PLOTS),
-  "relationship_timeseries_n1000"))
-combined.path <- file.path(source.env$ANALYSIS.DIR,
-  "relationship_timeseries_n1000")
-stopifnot(file.exists(paste0(combined.path, ".png")),
-  inherits(readRDS(paste0(combined.path, ".rds")), "ggplot"),
+expected.names <- c("relationship_snapshots_n1000",
+  "relationship_mode_timeseries", "unrelated_percentage_timeseries")
+stopifnot(identical(names(source.env$RELATIONSHIP.PLOTS), expected.names),
+  identical(source.env$PLOTS, source.env$RELATIONSHIP.PLOTS),
   nrow(source.env$RELATIONSHIP.STATISTICS) == 4)
-for (name in c("relationship_mode_timeseries",
-  "unrelated_percentage_timeseries")) {
-  stopifnot(!any(file.exists(file.path(source.env$ANALYSIS.DIR,
-    paste0(name, c(".png", ".rds"))))))
+for (name in expected.names) {
+  path <- file.path(source.env$ANALYSIS.DIR, name)
+  stopifnot(file.exists(paste0(path, ".png")),
+    inherits(readRDS(paste0(path, ".rds")), "ggplot"),
+    is.null(readRDS(paste0(path, ".rds"))$labels$title))
 }
-file.copy(paste0(combined.path, ".png"),
-  "tests/artifacts/n1000_integration.png", overwrite = TRUE)
-cat("N=1,000 combined figure publication and interactive exposure: PASS\n")
+files <- list.files(source.env$ANALYSIS.DIR)
+stopifnot(length(files) == 7,
+  sum(grepl("[.]png$", files)) == 3,
+  sum(grepl("[.]rds$", files)) == 3,
+  !any(grepl("ibd|[.]gif$", files, ignore.case = TRUE)))
+stopifnot(file.copy(file.path(source.env$ANALYSIS.DIR,
+  "relationship_snapshots_n1000.png"),
+  "tests/artifacts/kinship_n1000_integration.png", overwrite = TRUE))
+cat("Three kinship figures, saved objects, and IBD removal: PASS\n")
 unlink(root, recursive = TRUE)

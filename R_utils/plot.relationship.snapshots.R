@@ -31,12 +31,16 @@ plot.relationship.snapshots <- function(summaries) {
   missing <- data.frame(panel = factor(
     setdiff(generations, data$generation), levels = generations,
     labels = paste0("G", generations)))
+  missing$category <- factor(rep("Unrelated", nrow(missing)),
+    levels = levels(data$category))
+  missing$percentage <- rep(50, nrow(missing))
   plot <- ggplot2::ggplot(data, ggplot2::aes(category, percentage)) +
     ggplot2::geom_col(width = 0.9, fill = "#BA63A6") +
     ggplot2::geom_point(data = data[data$count == 0, ],
       ggplot2::aes(y = 0), shape = 3, size = 1.2) +
-    ggplot2::geom_text(data = missing, x = "Unrelated", y = 50,
-      label = "Generation unavailable", size = 4, inherit.aes = FALSE) +
+    ggplot2::geom_text(data = missing,
+      ggplot2::aes(category, percentage), label = "Generation unavailable",
+      size = 4, hjust = 1, inherit.aes = FALSE) +
     ggplot2::scale_x_discrete(drop = FALSE) +
     ggplot2::scale_y_continuous(trans = scales::log1p_trans(),
       limits = c(0, 100), breaks = c(0, 5, 10, 25, 50, 75, 100),

@@ -35,7 +35,5 @@ ANALYSIS <- analyze.degree.batch(BATCH.DIR)
 ANALYSIS.DIR <- ANALYSIS$output.dir
 SUMMARIES <- ANALYSIS$summaries
 PLOTS <- ANALYSIS$plots
-STATISTICS <- ANALYSIS$statistics
-COMPARISON.PLOTS <- ANALYSIS$comparison.plots
 RELATIONSHIP.STATISTICS <- ANALYSIS$relationship.statistics
 RELATIONSHIP.PLOTS <- ANALYSIS$relationship.plots

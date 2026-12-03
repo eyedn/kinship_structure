@@ -151,174 +151,77 @@ DEFAULT.DEGREE.BATCH.DIR <- path.expand(
 source("analyze_simulated_kinship_degrees.R")
 ANALYSIS.DIR
 names(SUMMARIES)
-print(PLOTS[["N_1000/monogamous"]]$steps_first10_faceted)
+print(RELATIONSHIP.PLOTS$relationship_snapshots_n1000)
 ```
 
 The analysis script has an uppercase editable batch-directory default at the
 top and can be run line by line from the project checkout. Sourced execution
 ignores unrelated command-line arguments. Loaded summary tables remain in
-`SUMMARIES`, and the named ggplot collections remain in `PLOTS`.
-`STATISTICS$events`, `STATISTICS$boxes`, and `COMPARISON.PLOTS` expose the new
-comparison tables and six named plots interactively. All expected
-sizes, table presence, consistent settings and summary denominators are checked
-before rendering. Standard plots load only configuration and summary Parquet
-tables, and do not load parents or final pairs or call simulation functions.
+`SUMMARIES`. `PLOTS` and `RELATIONSHIP.PLOTS` expose the same named ggplot
+collection, and `RELATIONSHIP.STATISTICS` exposes the time-series table.
+All expected sizes, table presence, consistent settings and summary
+denominators are checked before output creation. Analysis loads only
+configuration and summary Parquet tables; it does not load parents or final
+pairs or call simulation functions.
 
-For live analysis, inspect the loaded tables and modify a plot in the RStudio
-session:
+### Kinship over time
+
+New analyses produce three figures, each as PNG and a standalone ggplot RDS:
+
+- `relationship_snapshots_n1000`: closest-relationship degree distributions
+  for monogamous N=1,000 at G0, G5, and G10, faceted in one row with no title.
+  Bars show percentages of all unordered distinct active pairs on the existing
+  log1p scale. Unrelated remains a category; `+` marks zero-count categories.
+- `relationship_mode_timeseries`: modal finite relationship degree over
+  G0–G24, with N=100, 1,000, and 10,000 in one row of panels and no title.
+- `unrelated_percentage_timeseries`: percent unrelated over G0–G24, using the
+  same population panels, with no title.
+
+The two time series include both mating schemes: magenta `#BA63A6` for
+monogamous and teal `#499EA2` for not strictly monogamous. Their axes are shared
+across population sizes. Twenty-five generations means G0 through G24.
+Only saved generations and sizes are used. Missing population sizes are omitted;
+without monogamous N=1,000, the snapshot figure is omitted. A missing snapshot
+generation has an explicit unavailable label.
+
+The finite mode excludes Unrelated and zero-count bins. All tied modes are
+retained in `modal.degrees`; `modal.degree` contains the smallest tied mode
+and is `NA` when no related pairs exist. A constant mode alone does not
+establish stabilization of the whole distribution. The unrelated percentage
+uses all unordered distinct pairs in the active rolling population, including
+Unrelated in the denominator.
+
+`relationship_timeseries_statistics.parquet` retains statistics for every
+saved population size and generation, including those outside the plotted
+selection: combination, scheme, population size, generation, active size,
+pair count, unrelated count/percentage, modal degree and all tied modes.
 
 ```r
-head(SUMMARIES[["N_1000/monogamous"]]$steps)
-plot <- PLOTS[["N_1000/monogamous"]]$steps_first10_faceted +
-  ggplot2::labs(title = "Pedigree steps")
+head(RELATIONSHIP.STATISTICS)
+plot <- RELATIONSHIP.PLOTS$relationship_mode_timeseries
 print(plot)
 ```
 
-To update all saved figures, edit `R_utils/plot.degree.histograms.R` or
-`R_utils/plot.degree.comparisons.R` or `R_utils/theme.manuscript.R`, then source
-`analyze_simulated_kinship_degrees.R` again with the same selected batch.
-This reloads the helpers and saved summaries, creates a new analysis directory,
-and regenerates PNGs, matching ggplot RDS files, and GIFs. Run the second R
-script from the top when executing it line by line so the helpers, batch path,
-and summaries are initialized. The simulation does not run again.
+Edit `R_utils/plot.relationship.snapshots.R`,
+`R_utils/plot.relationship.timeseries.R`, or `R_utils/theme.manuscript.R`,
+then source `analyze_simulated_kinship_degrees.R` again to regenerate figures.
+Analysis runs create a fresh `analysis_<timestamp>_<suffix>/` inside the batch.
+Saved simulation data and previous analyses are preserved; no pedigree
+resimulation is needed for an existing batch containing the requested sizes
+and generations. The current simulation defaults are unchanged.
 
-Every analysis creates a unique
-`analysis_<timestamp>_<suffix>/N_<size>/<scheme>/` inside the selected batch. Earlier
-analyses and simulation data are preserved. For each metric prefix `steps` and
-`relationship`, analysis writes:
+IBD simulations, settings, helpers, and outputs have been removed. New analyses
+save only the kinship figures and their statistics; older steps/comparison
+figures and animations in previous analysis directories remain intact.
+The older plotting helpers remain available for direct use.
 
-- `<prefix>_first10_faceted.png` and matching `.rds`: G0–G9, or all available
-  early generations.
-- `<prefix>_snapshots_faceted.png` and matching `.rds`: G0, G10, … and the final
-  generation (G49 by default).
-- `<prefix>_histogram.gif`: every generation in numeric order, 25 fps by default,
-  looping continuously, without interpolation; GIFs have no RDS counterpart.
-
-At the analysis directory root, six additional static plots each have PNG
-and matching ggplot RDS files:
-
-- `event_active` and `event_newest`: first generation with zero Unrelated pairs,
-  shared by both metrics. Missing events have `NA` event times and explicit
-  `censored = TRUE` in `event_statistics.parquet`. Hollow upward triangles
-  labeled `>49` (or the custom last generation) show censoring; lines do not
-  cross censored points. Both schemes use the same population-size coordinates;
-  circular legend symbols identify their colors.
-- `final_steps_active`, `final_steps_newest`, `final_relationship_active`, and
-  `final_relationship_newest`: side-by-side scheme violins, each containing a
-  narrow boxplot. Violins use count-weighted Gaussian densities with a bandwidth
-  of 0.5 degree and equal maximum widths, including single-valued distributions.
-  `boxplot_statistics.parquet` stores exact type-7 weighted
-  quartiles and 1.5-IQR whiskers computed from counts without expanding pairs.
-  `Inf` is excluded from finite distributions and annotated as Unrelated counts
-  and percentages. Empty finite distributions have no violin or boxplot. Outlier
-  points are omitted.
-
-Comparisons use ascending, equally spaced N categories, linear axes, and
-side-by-side final distributions and consistent colors: blue for monogamous,
-vermilion for not strictly monogamous. Version-1 batches at `N_<size>/` still
-produce their existing plots,
-including historical odd N. They receive no invented scheme labels,
-newest-cohort summaries, or comparison plots. Mixed/incomplete batches fail
-preflight.
-
-### Relationship time series and illustrative IBD lengths
-
-The analysis adds `relationship_timeseries_n1000` at its root as PNG and
-ggplot RDS. This two-panel figure shows the modal finite relationship degree
-above the unrelated-pair percentage for N=1,000, with a shared generation axis
-and mating-scheme legend. Batches without N=1,000 omit this figure and return
-an empty `RELATIONSHIP.PLOTS` collection. Relationship statistics are retained
-for every population size. The unrelated percentage uses all unordered distinct
-pairs in each active rolling population, including Unrelated in the denominator.
-The finite modal degree excludes zero-count bins and Unrelated. `relationship_timeseries_statistics.parquet` retains all tied
-modes as a comma-separated `modal.degrees` column, the smallest in
-`modal.degree`, and `NA` when there are no related pairs. The panels summarize
-distributional change: a constant mode alone does not establish stabilization
-of the whole distribution. New figures use F2.pdf's magenta `#BA63A6` for
-monogamous and teal `#499EA2` for not strictly monogamous. Existing figures
-retain their colors.
-
-IBD simulation is an analysis-stage degree mixture, using the saved active-pair
-relationship histograms. Default illustrative parameters are:
-
-- Haploid genetic genome length `G = 250` cM (not base pairs).
-- Representative meioses `m_d = d + 1` for closest-relationship degree `d`.
-- Exponential segment lengths with mean `mu_d = 100 / m_d` cM.
-- Expected segments per pair `lambda_d = 2 * G * 2^(-d) / mu_d`.
-- Degrees 1 and 2 contribute 5 and 3.75 expected segments per pair, respectively.
-- Unrelated pairs contribute zero segments.
-
-The degree-to-meioses mapping is a pilot assumption.
-[Thompson (2013)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3664843/) motivates
-the exponential length and approximate count model. The pilot omits
-relationship-type differences, additional ancestral paths, chromosome
-boundaries, and detection error. It is not a recombination simulation of the
-pedigree. Exponential lengths have no hard chromosome-length cutoff; the
-250-cM genome setting neither truncates lengths nor limits the display.
-
-For each selected generation and degree, the aggregate segment count is
-`Poisson(pair.count * lambda_d)`. Lengths are generated in bounded chunks,
-without constructing pair-level data. Only the union of G0–G9 and the existing
-snapshots (G0, G10, G20, G30, G40, G49 by default) is simulated; shared
-generations are reused. Each combination gains `ibd_first10_faceted` and
-`ibd_snapshots_faceted`, both PNG and ggplot RDS. Empty panels explicitly say
-that no segments were generated. A shared grid of 1-cM bins and common axes
-cover both schemes and all selected generations. Bars show generated segment
-counts per bin. The black overlay shows expected segment counts per bin:
-`sum_d pair.count_d * lambda_d * Pr_d(bin)`, using each degree's exponential
-length distribution. This expectation uses theoretical segment contributions,
-independent of the generated segment total. Saved histogram tables retain
-`count`, `proportion`, and `expected.proportion`, and add `expected.count`.
-Axes include every simulated length and at least 99.9% of each contributing
-exponential; the expected curve is not renormalized at the axis boundary.
-
-Edit `DEFAULT.IBD.SETTINGS` at the top of
-`analyze_simulated_kinship_degrees.R`, or set it before sourcing:
-
-```r
-DEFAULT.IBD.SETTINGS <- list(genome.length.cm = 250, meioses.offset = 1,
-  bin.width.cm = 1, chunk.size = 100000L, seed = 2L)
-source("analyze_simulated_kinship_degrees.R")
-print(RELATIONSHIP.PLOTS$relationship_timeseries_n1000)
-print(IBD.PLOTS[["N_1000/monogamous"]]$ibd_snapshots_faceted)
-```
-
-The separate IBD seed uses a fixed Mersenne-Twister/Inversion/Rejection RNG;
-the caller's RNG kind and state are restored, including sessions without an
-existing seed. The same batch, settings, and seed reproduce the same IBD tables.
-Changing chunk size can change subsequent draws; it is recorded for reruns.
-`RELATIONSHIP.STATISTICS`, `RELATIONSHIP.PLOTS`, `IBD`, and `IBD.PLOTS` expose
-the additional results alongside all previous interactive objects. Historical
-version-1 batches can also be analyzed; their scheme remains unspecified.
-
-The analysis root also contains these Snappy Parquet tables:
-
-| File | Contents |
-| --- | --- |
-| `relationship_timeseries_statistics.parquet` | Combination, scheme, population size, generation, active size, pair count, unrelated count/percentage, modal degree and all ties |
-| `ibd_settings.parquet` | Genome length, meioses offset, bin width, chunk size, independent seed and RNG kinds |
-| `ibd_parameters.parquet` | Degree, representative meioses, mean length and expected segments per pair; Unrelated has zero mean length and zero expected segments |
-| `ibd_segment_totals.parquet` | Combination, scheme, generation, selection flags, degree parameters, pair count, expected/generated segments, generated total length in cM |
-| `ibd_length_histograms.parquet` | Combination, scheme, generation, selection flags, bin edges, generated counts/proportions, expected bin probabilities/counts and panel segment totals |
-
-**Reruns do not require pedigree resimulation.** Run the analysis-only command
-above with the existing batch, or source the analysis entrypoint again. The IBD
-length draws are regenerated from saved relationship counts using their separate
-seed. Each rerun creates a fresh analysis directory and preserves the saved
-simulation tables and previous analyses. New analysis directories contain the
-combined relationship figure instead of the two separate time-series figures;
-all other figures remain available.
-
-The four existing steps/relationship static plots per combination retain
-two-column facets, the manuscript theme,
-percentage/log1p axes, fixed scales within each metric and `+` zero markers.
 The RDS files contain ggplot objects. After copying one locally, export SVG
 without simulation or nanoparquet:
 
 ```r
 library(ggplot2)
-plot <- readRDS("steps_first10_faceted.rds")
-ggplot2::ggsave("steps_first10_faceted.svg", plot, width = 22, height = 27.5,
+plot <- readRDS("relationship_mode_timeseries.rds")
+ggplot2::ggsave("relationship_mode_timeseries.svg", plot, width = 16, height = 6,
                 units = "in", device = svglite::svglite, limitsize = FALSE)
 ```
 
@@ -355,7 +258,7 @@ Rscript tests/test_degree_dependencies.R
 Rscript tests/test_degree_parquet_backend.R
 Rscript tests/test_dioecious.R
 Rscript tests/test_degree_mapping.R
-Rscript tests/test_degree_ibd.R
+Rscript tests/test_relationship_figures.R
 Rscript tests/test_degree_annotation.R
 Rscript tests/test_degree_pipeline.R
 Rscript tests/test_degree_entrypoints.R

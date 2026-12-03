@@ -23,28 +23,28 @@ run <- function(script, args = character()) {
   status <- system2(rscript, shQuote(c(script, args)))
   stopifnot(status == 0)
 }
-args <- c("--generations", "2", "--population-sizes", "4,6", "--seed", "1",
+args <- c("--generations", "2", "--population-sizes", "100,102", "--seed", "1",
           "--batch-dir", batch)
 run("simulated_kinship_degrees.R", c(args, "--task-index", "2"))
-stopifnot(dir.exists(file.path(batch, "N_4/nonmonogamous")),
-          !dir.exists(file.path(batch, "N_6")))
+stopifnot(dir.exists(file.path(batch, "N_100/nonmonogamous")),
+          !dir.exists(file.path(batch, "N_102")))
 for (index in c(1, 3, 4)) run("simulated_kinship_degrees.R",
   c(args, "--task-index", as.character(index)))
 loaded <- read.degree.batch(batch)
-stopifnot(identical(names(loaded), c("N_4/monogamous", "N_4/nonmonogamous",
-  "N_6/monogamous", "N_6/nonmonogamous")))
+stopifnot(identical(names(loaded), c("N_100/monogamous", "N_100/nonmonogamous",
+  "N_102/monogamous", "N_102/nonmonogamous")))
 files <- list.files(batch, full.names = TRUE, recursive = TRUE)
 hashes <- tools::md5sum(files)
 run("analyze_simulated_kinship_degrees.R", c("--batch-dir", batch))
 first <- list.files(batch, pattern = "^analysis_", full.names = TRUE)
 stopifnot(length(first) == 1)
-plot.path <- file.path(first, "final_steps_active.rds")
+plot.path <- file.path(first, "relationship_mode_timeseries.rds")
 # A fresh R session loads the serialized ggplot and performs local SVG export.
 driver <- file.path(root, "source_and_svg.R")
 writeLines(c(
   paste0("DEFAULT.DEGREE.BATCH.DIR <- ", deparse(batch)),
   'source("analyze_simulated_kinship_degrees.R")',
-  'stopifnot(length(SUMMARIES) == 4, length(COMPARISON.PLOTS) == 6)',
+  'stopifnot(length(SUMMARIES) == 4, length(RELATIONSHIP.PLOTS) == 2)',
   'library(ggplot2)',
   paste0("plot <- readRDS(", deparse(plot.path), ")"),
   paste0("ggplot2::ggsave(", deparse(file.path(root, "local.svg")),
@@ -65,15 +65,13 @@ stopifnot(file.info(file.path(root, "local.svg"))$size > 0,
           identical(tools::md5sum(files), hashes))
 second <- setdiff(list.files(batch, pattern = "^analysis_", full.names = TRUE),
                    first)
-for (name in c("N_4/monogamous", "N_4/nonmonogamous",
-  "N_6/monogamous", "N_6/nonmonogamous")) {
-  for (metric in c("steps", "relationship")) {
-    file <- paste0(metric, "_first10_faceted.rds")
-    cli <- readRDS(file.path(first, name, file))
-    sourced <- readRDS(file.path(second, name, file))
-    stopifnot(identical(cli$data, sourced$data),
-              isTRUE(all.equal(cli$labels, sourced$labels)))
-  }
+for (name in c("relationship_mode_timeseries",
+  "unrelated_percentage_timeseries")) {
+  file <- paste0(name, ".rds")
+  cli <- readRDS(file.path(first, file))
+  sourced <- readRDS(file.path(second, file))
+  stopifnot(identical(cli$data, sourced$data),
+    isTRUE(all.equal(cli$labels, sourced$labels)))
 }
 cat("Array selection, CLI/source parity, immutable data and fresh SVG: PASS\n")
 unlink(root, recursive = TRUE)
