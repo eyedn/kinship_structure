@@ -102,8 +102,8 @@ for (values in list(c(1, 1, 2, 5, 100), rep(2, 8), 3, c(1, 9))) {
 stopifnot(degree.box.statistics(data.frame(degree = c(1, 9, Inf),
   count = c(2^32, 2^32, 4)))$middle == 5,
   is.na(degree.box.statistics(data.frame(degree = Inf, count = 8))$middle))
-for (index in 1:18) {
-  mapping <- degree.task.mapping(make.degree.config())
+mapping <- degree.task.mapping(make.degree.config())
+for (index in seq_len(nrow(mapping))) {
   stopifnot(mapping$population.size[index] ==
     make.degree.config()$population.sizes[ceiling(index / 2)],
     mapping$scheme[index] == c("monogamous", "nonmonogamous")[(index-1) %% 2+1])

@@ -2,10 +2,8 @@
 
 The degree pipeline calculates pedigree steps and closest-relationship degree,
 without kinship coefficients. Its defaults are 50 generations (G0–G49), seed 1,
-and nine independent constant-size populations in this order: 100, 250, 500,
-750, 1,000, 2,500, 5,000,
-7,500, and 10,000. Each size runs once under each of two dioecious mating schemes. Every
-size/scheme combination independently starts with seed 1.
+and one constant-size population of N=1,000 under each of two dioecious
+mating schemes. Every size/scheme combination independently starts with seed 1.
 
 Both simulation and analysis check `nanoparquet`, `ggplot2`, `scales`, `magick`,
 and `svglite` before processing data. Missing packages are installed from the
@@ -44,9 +42,8 @@ identifies independent runs, rather than a changing population trajectory.
 Unknown, duplicate, missing and invalid arguments are rejected. The wrapper
 creates a unique `degrees_<timestamp>_<suffix>/` batch directory and submits
 exactly two jobs: a simulation array and one analysis job with an `afterok`
-dependency on the complete array. The default array has 18 tasks, ordered by size, then scheme: task 1 is
-N=100 monogamous, task 2 is N=100 nonmonogamous, task 3 is N=250
-monogamous, and so on through task 18, N=10,000 nonmonogamous.
+dependency on the complete array. The default array has two tasks: task 1 is
+N=1,000 monogamous and task 2 is N=1,000 nonmonogamous.
 For task index `i`, size is the `ceiling(i / 2)` entry; odd tasks are monogamous
 and even tasks are nonmonogamous. A custom list produces twice as many tasks
 as sizes. Both Slurm scripts request
@@ -154,7 +151,7 @@ DEFAULT.DEGREE.BATCH.DIR <- path.expand(
 source("analyze_simulated_kinship_degrees.R")
 ANALYSIS.DIR
 names(SUMMARIES)
-print(PLOTS[["N_100/monogamous"]]$steps_first10_faceted)
+print(PLOTS[["N_1000/monogamous"]]$steps_first10_faceted)
 ```
 
 The analysis script has an uppercase editable batch-directory default at the
@@ -171,8 +168,8 @@ For live analysis, inspect the loaded tables and modify a plot in the RStudio
 session:
 
 ```r
-head(SUMMARIES[["N_100/monogamous"]]$steps)
-plot <- PLOTS[["N_100/monogamous"]]$steps_first10_faceted +
+head(SUMMARIES[["N_1000/monogamous"]]$steps)
+plot <- PLOTS[["N_1000/monogamous"]]$steps_first10_faceted +
   ggplot2::labs(title = "Pedigree steps")
 print(plot)
 ```
@@ -224,7 +221,87 @@ including historical odd N. They receive no invented scheme labels,
 newest-cohort summaries, or comparison plots. Mixed/incomplete batches fail
 preflight.
 
-The four static plots per combination retain two-column facets, the manuscript theme,
+### Relationship time series and illustrative IBD lengths
+
+The analysis also adds `unrelated_percentage_timeseries` and
+`relationship_mode_timeseries` at its root, each as PNG and ggplot RDS. They
+use all unordered distinct pairs in each active rolling population, including
+Unrelated in the denominator. The finite modal degree excludes zero-count bins
+and Unrelated. `relationship_timeseries_statistics.parquet` retains all tied
+modes as a comma-separated `modal.degrees` column, the smallest in
+`modal.degree`, and `NA` when there are no related pairs. These plots summarize
+distributional change: a constant mode alone does not establish stabilization
+of the whole distribution. New figures use F2.pdf's magenta `#BA63A6` for
+monogamous and teal `#499EA2` for not strictly monogamous. Existing figures
+retain their colors.
+
+IBD simulation is an analysis-stage degree mixture, using the saved active-pair
+relationship histograms. Default illustrative parameters are:
+
+- Haploid genetic genome length `G = 3000` cM (not base pairs).
+- Representative meioses `m_d = d + 1` for closest-relationship degree `d`.
+- Exponential segment lengths with mean `mu_d = 100 / m_d` cM.
+- Expected segments per pair `lambda_d = 2 * G * 2^(-d) / mu_d`.
+- Unrelated pairs contribute zero segments.
+
+The degree-to-meioses mapping is a pilot assumption.
+[Thompson (2013)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3664843/) motivates
+the exponential length and approximate count model. The pilot omits
+relationship-type differences, additional ancestral paths, chromosome
+boundaries, and detection error. It is not a recombination simulation of the
+pedigree. Exponential lengths have no hard chromosome-length cutoff.
+
+For each selected generation and degree, the aggregate segment count is
+`Poisson(pair.count * lambda_d)`. Lengths are generated in bounded chunks,
+without constructing pair-level data. Only the union of G0–G9 and the existing
+snapshots (G0, G10, G20, G30, G40, G49 by default) is simulated; shared
+generations are reused. Each combination gains `ibd_first10_faceted` and
+`ibd_snapshots_faceted`, both PNG and ggplot RDS. Empty panels explicitly say
+that no segments were generated. A shared grid of 1-cM bins and common axes
+cover both schemes and all selected generations. Bars are counts divided by
+the total generated segment count in that panel. The black overlay gives the
+expected probability in each bin, weighting each degree by its expected
+segment contribution `pair.count * lambda_d`, equivalently `pi_d * lambda_d`.
+Axes include every simulated length and at least 99.9% of each contributing
+exponential; the expected curve is not renormalized at the axis boundary.
+
+Edit `DEFAULT.IBD.SETTINGS` at the top of
+`analyze_simulated_kinship_degrees.R`, or set it before sourcing:
+
+```r
+DEFAULT.IBD.SETTINGS <- list(genome.length.cm = 3000, meioses.offset = 1,
+  bin.width.cm = 1, chunk.size = 100000L, seed = 2L)
+source("analyze_simulated_kinship_degrees.R")
+print(RELATIONSHIP.PLOTS$relationship_mode_timeseries)
+print(IBD.PLOTS[["N_1000/monogamous"]]$ibd_snapshots_faceted)
+```
+
+The separate IBD seed uses a fixed Mersenne-Twister/Inversion/Rejection RNG;
+the caller's RNG kind and state are restored, including sessions without an
+existing seed. The same batch, settings, and seed reproduce the same IBD tables.
+Changing chunk size can change subsequent draws; it is recorded for reruns.
+`RELATIONSHIP.STATISTICS`, `RELATIONSHIP.PLOTS`, `IBD`, and `IBD.PLOTS` expose
+the additional results alongside all previous interactive objects. Historical
+version-1 batches can also be analyzed; their scheme remains unspecified.
+
+The analysis root also contains these Snappy Parquet tables:
+
+| File | Contents |
+| --- | --- |
+| `relationship_timeseries_statistics.parquet` | Combination, scheme, population size, generation, active size, pair count, unrelated count/percentage, modal degree and all ties |
+| `ibd_settings.parquet` | Genome length, meioses offset, bin width, chunk size, independent seed and RNG kinds |
+| `ibd_parameters.parquet` | Degree, representative meioses, mean length and expected segments per pair; Unrelated has zero mean length and zero expected segments |
+| `ibd_segment_totals.parquet` | Combination, scheme, generation, selection flags, degree parameters, pair count, expected/generated segments, generated total length in cM |
+| `ibd_length_histograms.parquet` | Combination, scheme, generation, selection flags, bin edges, generated counts/proportions, expected bin probabilities and panel segment totals |
+
+**Reruns do not require pedigree resimulation.** Run the analysis-only command
+above with the existing batch, or source the analysis entrypoint again. The IBD
+length draws are regenerated from saved relationship counts using their separate
+seed. Each rerun creates a fresh analysis directory and preserves the saved
+simulation tables and previous analyses.
+
+The four existing steps/relationship static plots per combination retain
+two-column facets, the manuscript theme,
 percentage/log1p axes, fixed scales within each metric and `+` zero markers.
 The RDS files contain ggplot objects. After copying one locally, export SVG
 without simulation or nanoparquet:
@@ -269,6 +346,7 @@ Rscript tests/test_degree_dependencies.R
 Rscript tests/test_degree_parquet_backend.R
 Rscript tests/test_dioecious.R
 Rscript tests/test_degree_mapping.R
+Rscript tests/test_degree_ibd.R
 Rscript tests/test_degree_annotation.R
 Rscript tests/test_degree_pipeline.R
 Rscript tests/test_degree_entrypoints.R
@@ -286,8 +364,8 @@ plot objects and fresh-session SVG export. Test artifacts use the ignored
 `tests/artifacts/` directory. Nanoparquet is required for the Parquet tests.
 
 Local verification does not establish cluster performance. Before the production
-batch, validate a short array and dependent analysis job on CARC, then a short
-N=10,000 pilot. Runtime remains quadratic in active size per generation. Pair
+N=1,000 pilot, validate a short array and dependent analysis job on CARC.
+Runtime remains quadratic in active size per generation. Pair
 tiles alone require `2 * choose(3 * N, 2)` bytes once three cohorts are active;
 R objects, temporary vectors and Parquet export add overhead. Use Linux
 `/usr/bin/time -v` for elapsed time and maximum resident set size, and inspect

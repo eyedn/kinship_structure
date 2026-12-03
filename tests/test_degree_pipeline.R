@@ -106,10 +106,29 @@ first <- analyze.degree.batch(batch, width = 300, height = 200)
 second <- analyze.degree.batch(batch, width = 300, height = 200)
 stopifnot(first$output.dir != second$output.dir,
           dir.exists(first$output.dir), length(first$plots[["N_4/monogamous"]]) == 4,
-          length(first$comparison.plots) == 6)
+          length(first$comparison.plots) == 6,
+          length(first$relationship.plots) == 2,
+          length(first$ibd.plots) == 2,
+          identical(first$ibd, second$ibd))
+for (combination in names(first$plots)) {
+  for (metric in c("steps", "relationship")) {
+    for (selection in c("first10", "snapshots")) stopifnot(file.exists(
+      file.path(first$output.dir, combination,
+        paste0(metric, "_", selection, "_faceted.png"))))
+    stopifnot(file.exists(file.path(first$output.dir, combination,
+      paste0(metric, "_histogram.gif"))))
+  }
+  for (plot.name in names(first$ibd.plots[[combination]]))
+    stopifnot(inherits(first$ibd.plots[[combination]][[plot.name]], "ggplot"))
+}
+for (name in c("relationship_timeseries_statistics", "ibd_settings",
+  "ibd_parameters", "ibd_segment_totals", "ibd_length_histograms")) {
+  path <- file.path(first$output.dir, paste0(name, ".parquet"))
+  stopifnot(file.exists(path), nrow(nanoparquet::read_parquet(path)) > 0)
+}
 figures <- list.files(first$output.dir, recursive = TRUE, full.names = TRUE)
-stopifnot(sum(grepl("\\.png$", figures)) == 14,
-          sum(grepl("\\.rds$", figures)) == 14,
+stopifnot(sum(grepl("\\.png$", figures)) == 20,
+          sum(grepl("\\.rds$", figures)) == 20,
           sum(grepl("\\.gif$", figures)) == 4)
 for (path in figures[grepl("\\.rds$", figures)]) {
   stopifnot(inherits(readRDS(path), "ggplot"))
@@ -120,7 +139,9 @@ source.env$DEFAULT.DEGREE.BATCH.DIR <- normalizePath(batch)
 source("analyze_simulated_kinship_degrees.R",
          local = source.env)
 stopifnot(length(source.env$SUMMARIES) == 2,
-          length(source.env$COMPARISON.PLOTS) == 6)
+          length(source.env$COMPARISON.PLOTS) == 6,
+          length(source.env$IBD.PLOTS) == 2,
+          length(source.env$RELATIONSHIP.PLOTS) == 2)
 stopifnot(identical(tools::md5sum(simulation.files), simulation.hashes))
 cat("Analysis reruns, static plot objects and sourced execution: PASS\n")
 # Historical fixture uses its actual labels and distances, without new fields.

@@ -45,4 +45,4 @@ for (sizes in list(helpers$make.degree.config()$population.sizes, c(8L, 4L))) {
   stopifnot(length(outputs) == 2 * length(sizes))
 }
 unlink(root, recursive = TRUE)
-cat("All 18 array mappings, custom lists and sequential parity: PASS\n")
+cat("Default two-task array mappings, custom lists and sequential parity: PASS\n")

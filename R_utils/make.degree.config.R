@@ -11,8 +11,7 @@
 
 
 make.degree.config <- function(generations = 50L,
-                               population.sizes = c(100L, 250L, 500L, 750L,
-                                 1000L, 2500L, 5000L, 7500L, 10000L),
+                               population.sizes = 1000L,
                                seed = 1L,
                                output.dir = "~/scratch/kinship_structure",
                                fps = 25L, block.size = 512L) {

@@ -13,7 +13,7 @@
 # Run with bash from any directory; this wrapper submits exactly two jobs.
 set -euo pipefail
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-population_sizes="100,250,500,750,1000,2500,5000,7500,10000"
+population_sizes="1000"
 generations=50
 seed=1
 output_dir="${HOME}/scratch/kinship_structure"

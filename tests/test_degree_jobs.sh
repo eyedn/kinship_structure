@@ -51,8 +51,8 @@ if PATH="$test_dir/bin:$PATH" TEST_SBATCH_CALLS="$test_dir/calls" \
   bash "$project_dir/simulated_kinship_degrees.sh" \
   --output-dir "$test_dir/second" > "$test_dir/failure" 2>&1; then exit 1; fi
 [[ $(wc -l < "$test_dir/calls") -eq 2 ]]
-rg -q -- '--array=1-18' "$test_dir/calls"
-rg -q -- '--population-sizes 100,250,500,750,1000,2500,5000,7500,10000' \
+rg -q -- '--array=1-2' "$test_dir/calls"
+rg -q -- '--population-sizes 1000' \
   "$test_dir/calls"
 rg -q 'Simulation job ID: 101' "$test_dir/failure"
 rg -q 'Submit analysis separately:' "$test_dir/failure"
