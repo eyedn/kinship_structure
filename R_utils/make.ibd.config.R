@@ -10,7 +10,7 @@
 # ______________________________________________________________________________
 
 
-make.ibd.config <- function(genome.length.cm = 3000, meioses.offset = 1,
+make.ibd.config <- function(genome.length.cm = 250, meioses.offset = 1,
                             bin.width.cm = 1, chunk.size = 100000L,
                             seed = 2L) {
   values <- list(genome.length.cm = genome.length.cm,

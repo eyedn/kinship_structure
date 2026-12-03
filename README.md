@@ -223,13 +223,16 @@ preflight.
 
 ### Relationship time series and illustrative IBD lengths
 
-The analysis also adds `unrelated_percentage_timeseries` and
-`relationship_mode_timeseries` at its root, each as PNG and ggplot RDS. They
-use all unordered distinct pairs in each active rolling population, including
-Unrelated in the denominator. The finite modal degree excludes zero-count bins
-and Unrelated. `relationship_timeseries_statistics.parquet` retains all tied
+The analysis adds `relationship_timeseries_n1000` at its root as PNG and
+ggplot RDS. This two-panel figure shows the modal finite relationship degree
+above the unrelated-pair percentage for N=1,000, with a shared generation axis
+and mating-scheme legend. Batches without N=1,000 omit this figure and return
+an empty `RELATIONSHIP.PLOTS` collection. Relationship statistics are retained
+for every population size. The unrelated percentage uses all unordered distinct
+pairs in each active rolling population, including Unrelated in the denominator.
+The finite modal degree excludes zero-count bins and Unrelated. `relationship_timeseries_statistics.parquet` retains all tied
 modes as a comma-separated `modal.degrees` column, the smallest in
-`modal.degree`, and `NA` when there are no related pairs. These plots summarize
+`modal.degree`, and `NA` when there are no related pairs. The panels summarize
 distributional change: a constant mode alone does not establish stabilization
 of the whole distribution. New figures use F2.pdf's magenta `#BA63A6` for
 monogamous and teal `#499EA2` for not strictly monogamous. Existing figures
@@ -238,10 +241,11 @@ retain their colors.
 IBD simulation is an analysis-stage degree mixture, using the saved active-pair
 relationship histograms. Default illustrative parameters are:
 
-- Haploid genetic genome length `G = 3000` cM (not base pairs).
+- Haploid genetic genome length `G = 250` cM (not base pairs).
 - Representative meioses `m_d = d + 1` for closest-relationship degree `d`.
 - Exponential segment lengths with mean `mu_d = 100 / m_d` cM.
 - Expected segments per pair `lambda_d = 2 * G * 2^(-d) / mu_d`.
+- Degrees 1 and 2 contribute 5 and 3.75 expected segments per pair, respectively.
 - Unrelated pairs contribute zero segments.
 
 The degree-to-meioses mapping is a pilot assumption.
@@ -249,7 +253,8 @@ The degree-to-meioses mapping is a pilot assumption.
 the exponential length and approximate count model. The pilot omits
 relationship-type differences, additional ancestral paths, chromosome
 boundaries, and detection error. It is not a recombination simulation of the
-pedigree. Exponential lengths have no hard chromosome-length cutoff.
+pedigree. Exponential lengths have no hard chromosome-length cutoff; the
+250-cM genome setting neither truncates lengths nor limits the display.
 
 For each selected generation and degree, the aggregate segment count is
 `Poisson(pair.count * lambda_d)`. Lengths are generated in bounded chunks,
@@ -258,10 +263,12 @@ snapshots (G0, G10, G20, G30, G40, G49 by default) is simulated; shared
 generations are reused. Each combination gains `ibd_first10_faceted` and
 `ibd_snapshots_faceted`, both PNG and ggplot RDS. Empty panels explicitly say
 that no segments were generated. A shared grid of 1-cM bins and common axes
-cover both schemes and all selected generations. Bars are counts divided by
-the total generated segment count in that panel. The black overlay gives the
-expected probability in each bin, weighting each degree by its expected
-segment contribution `pair.count * lambda_d`, equivalently `pi_d * lambda_d`.
+cover both schemes and all selected generations. Bars show generated segment
+counts per bin. The black overlay shows expected segment counts per bin:
+`sum_d pair.count_d * lambda_d * Pr_d(bin)`, using each degree's exponential
+length distribution. This expectation uses theoretical segment contributions,
+independent of the generated segment total. Saved histogram tables retain
+`count`, `proportion`, and `expected.proportion`, and add `expected.count`.
 Axes include every simulated length and at least 99.9% of each contributing
 exponential; the expected curve is not renormalized at the axis boundary.
 
@@ -269,10 +276,10 @@ Edit `DEFAULT.IBD.SETTINGS` at the top of
 `analyze_simulated_kinship_degrees.R`, or set it before sourcing:
 
 ```r
-DEFAULT.IBD.SETTINGS <- list(genome.length.cm = 3000, meioses.offset = 1,
+DEFAULT.IBD.SETTINGS <- list(genome.length.cm = 250, meioses.offset = 1,
   bin.width.cm = 1, chunk.size = 100000L, seed = 2L)
 source("analyze_simulated_kinship_degrees.R")
-print(RELATIONSHIP.PLOTS$relationship_mode_timeseries)
+print(RELATIONSHIP.PLOTS$relationship_timeseries_n1000)
 print(IBD.PLOTS[["N_1000/monogamous"]]$ibd_snapshots_faceted)
 ```
 
@@ -292,13 +299,15 @@ The analysis root also contains these Snappy Parquet tables:
 | `ibd_settings.parquet` | Genome length, meioses offset, bin width, chunk size, independent seed and RNG kinds |
 | `ibd_parameters.parquet` | Degree, representative meioses, mean length and expected segments per pair; Unrelated has zero mean length and zero expected segments |
 | `ibd_segment_totals.parquet` | Combination, scheme, generation, selection flags, degree parameters, pair count, expected/generated segments, generated total length in cM |
-| `ibd_length_histograms.parquet` | Combination, scheme, generation, selection flags, bin edges, generated counts/proportions, expected bin probabilities and panel segment totals |
+| `ibd_length_histograms.parquet` | Combination, scheme, generation, selection flags, bin edges, generated counts/proportions, expected bin probabilities/counts and panel segment totals |
 
 **Reruns do not require pedigree resimulation.** Run the analysis-only command
 above with the existing batch, or source the analysis entrypoint again. The IBD
 length draws are regenerated from saved relationship counts using their separate
 seed. Each rerun creates a fresh analysis directory and preserves the saved
-simulation tables and previous analyses.
+simulation tables and previous analyses. New analysis directories contain the
+combined relationship figure instead of the two separate time-series figures;
+all other figures remain available.
 
 The four existing steps/relationship static plots per combination retain
 two-column facets, the manuscript theme,

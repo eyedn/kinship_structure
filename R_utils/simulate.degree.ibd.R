@@ -78,11 +78,16 @@ simulate.degree.ibd <- function(summaries, settings = make.ibd.config()) {
   breaks <- seq.int(0, maximum.bin) * settings$bin.width.cm
   histograms <- lapply(groups, function(group) {
     counts <- c(group$bins, numeric(maximum.bin - length(group$bins)))
+    expected.proportion <- expected.ibd.bins(group$parameters,
+      group$pair.counts, breaks)
+    expected.segments <- sum(group$pair.counts *
+      group$parameters$segments.per.pair)
     cbind(group$metadata, data.frame(bin.left.cm = head(breaks, -1L),
       bin.right.cm = tail(breaks, -1L), count = counts,
       proportion = if (group$generated > 0) counts / group$generated else 0,
-      expected.proportion = expected.ibd.bins(group$parameters,
-        group$pair.counts, breaks), generated.segments = group$generated))
+      expected.proportion = expected.proportion,
+      expected.count = expected.proportion * expected.segments,
+      generated.segments = group$generated))
   })
   list(settings = cbind(as.data.frame(settings),
       rng.kind = "Mersenne-Twister", normal.kind = "Inversion",

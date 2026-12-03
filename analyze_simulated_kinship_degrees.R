@@ -17,7 +17,7 @@ if (!exists("DEFAULT.DEGREE.BATCH.DIR", inherits = FALSE)) {
 
 # Illustrative IBD mixture settings; separate from the pedigree simulation seed.
 if (!exists("DEFAULT.IBD.SETTINGS", inherits = FALSE)) {
-  DEFAULT.IBD.SETTINGS <- list(genome.length.cm = 3000, meioses.offset = 1,
+  DEFAULT.IBD.SETTINGS <- list(genome.length.cm = 250, meioses.offset = 1,
     bin.width.cm = 1, chunk.size = 100000L, seed = 2L)
 }
 

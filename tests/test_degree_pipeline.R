@@ -99,15 +99,18 @@ stopifnot(identical(as.data.frame(nanoparquet::read_parquet(
   file.path(root, "roundtrip.parquet"))), large))
 cat("Simulation baseline, Parquet, pairs, publication and validation: PASS\n")
 # Analysis must not invoke simulation, even if that function would fail.
+simulate <- run.degree.simulation
 run.degree.simulation <- function(...) stop("Analysis called simulation")
 simulation.files <- list.files(output, recursive = TRUE, full.names = TRUE)
 simulation.hashes <- tools::md5sum(simulation.files)
 first <- analyze.degree.batch(batch, width = 300, height = 200)
+first.files <- list.files(first$output.dir, recursive = TRUE, full.names = TRUE)
+first.hashes <- tools::md5sum(first.files)
 second <- analyze.degree.batch(batch, width = 300, height = 200)
 stopifnot(first$output.dir != second$output.dir,
           dir.exists(first$output.dir), length(first$plots[["N_4/monogamous"]]) == 4,
           length(first$comparison.plots) == 6,
-          length(first$relationship.plots) == 2,
+          length(first$relationship.plots) == 0,
           length(first$ibd.plots) == 2,
           identical(first$ibd, second$ibd))
 for (combination in names(first$plots)) {
@@ -126,9 +129,16 @@ for (name in c("relationship_timeseries_statistics", "ibd_settings",
   path <- file.path(first$output.dir, paste0(name, ".parquet"))
   stopifnot(file.exists(path), nrow(nanoparquet::read_parquet(path)) > 0)
 }
+saved.histograms <- nanoparquet::read_parquet(
+  file.path(first$output.dir, "ibd_length_histograms.parquet"))
+stopifnot(identical(saved.histograms$expected.count,
+  first$ibd$histograms$expected.count),
+  !any(file.exists(file.path(first$output.dir, paste0(c(
+    "relationship_mode_timeseries", "unrelated_percentage_timeseries",
+    "relationship_timeseries_n1000"), ".png")))))
 figures <- list.files(first$output.dir, recursive = TRUE, full.names = TRUE)
-stopifnot(sum(grepl("\\.png$", figures)) == 20,
-          sum(grepl("\\.rds$", figures)) == 20,
+stopifnot(sum(grepl("\\.png$", figures)) == 18,
+          sum(grepl("\\.rds$", figures)) == 18,
           sum(grepl("\\.gif$", figures)) == 4)
 for (path in figures[grepl("\\.rds$", figures)]) {
   stopifnot(inherits(readRDS(path), "ggplot"))
@@ -141,8 +151,10 @@ source("analyze_simulated_kinship_degrees.R",
 stopifnot(length(source.env$SUMMARIES) == 2,
           length(source.env$COMPARISON.PLOTS) == 6,
           length(source.env$IBD.PLOTS) == 2,
-          length(source.env$RELATIONSHIP.PLOTS) == 2)
-stopifnot(identical(tools::md5sum(simulation.files), simulation.hashes))
+          length(source.env$RELATIONSHIP.PLOTS) == 0,
+          source.env$IBD$settings$genome.length.cm == 250)
+stopifnot(identical(tools::md5sum(simulation.files), simulation.hashes),
+  identical(tools::md5sum(first.files), first.hashes))
 cat("Analysis reruns, static plot objects and sourced execution: PASS\n")
 # Historical fixture uses its actual labels and distances, without new fields.
 legacy <- file.path(root, "legacy", "N_4")
@@ -195,4 +207,29 @@ odd.loaded <- read.degree.batch(dirname(odd))
 stopifnot(odd.loaded$N_3$config$population.sizes == 3L,
           is.null(odd.loaded$N_3$scheme))
 cat("Historical version-1 analysis, including odd N: PASS\n")
+# A small N=1,000 pilot exercises publication and interactive exposure.
+n1000.batch <- file.path(root, "n1000")
+n1000.config <- make.degree.config(generations = 2, population.sizes = 1000,
+  block.size = 256)
+for (scheme in c("monogamous", "nonmonogamous")) {
+  pilot <- simulate(n1000.config, 1000, scheme)
+  write.degree.results(pilot, file.path(n1000.batch, "N_1000", scheme))
+}
+source.env$DEFAULT.DEGREE.BATCH.DIR <- normalizePath(n1000.batch)
+source("analyze_simulated_kinship_degrees.R", local = source.env)
+stopifnot(identical(names(source.env$RELATIONSHIP.PLOTS),
+  "relationship_timeseries_n1000"))
+combined.path <- file.path(source.env$ANALYSIS.DIR,
+  "relationship_timeseries_n1000")
+stopifnot(file.exists(paste0(combined.path, ".png")),
+  inherits(readRDS(paste0(combined.path, ".rds")), "ggplot"),
+  nrow(source.env$RELATIONSHIP.STATISTICS) == 4)
+for (name in c("relationship_mode_timeseries",
+  "unrelated_percentage_timeseries")) {
+  stopifnot(!any(file.exists(file.path(source.env$ANALYSIS.DIR,
+    paste0(name, c(".png", ".rds"))))))
+}
+file.copy(paste0(combined.path, ".png"),
+  "tests/artifacts/n1000_integration.png", overwrite = TRUE)
+cat("N=1,000 combined figure publication and interactive exposure: PASS\n")
 unlink(root, recursive = TRUE)
