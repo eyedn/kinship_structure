@@ -10,11 +10,9 @@
 # ______________________________________________________________________________
 
 
-analyze.degree.batch <- function(batch.dir, width = 1400L, height = 800L,
-                                 ibd.settings = make.ibd.config()) {
+analyze.degree.batch <- function(batch.dir, width = 1400L, height = 800L) {
   ensure.degree.dependencies()
   summaries <- read.degree.batch(batch.dir)
-  ibd.settings <- do.call(make.ibd.config, ibd.settings)
   output.dir <- tempfile(paste0("analysis_",
     format(Sys.time(), "%Y%m%d_%H%M%S"), "_"),
     tmpdir = normalizePath(path.expand(batch.dir), mustWork = TRUE))
@@ -41,11 +39,7 @@ analyze.degree.batch <- function(batch.dir, width = 1400L, height = 800L,
   }
   relationship.statistics <- relationship.time.statistics(summaries)
   relationship.plots <- plot.relationship.timeseries(relationship.statistics)
-  ibd <- simulate.degree.ibd(summaries, ibd.settings)
-  ibd.plots <- plot.degree.ibd(ibd)
-  tables <- list(relationship_timeseries_statistics = relationship.statistics,
-    ibd_settings = ibd$settings, ibd_parameters = ibd$parameters,
-    ibd_segment_totals = ibd$totals, ibd_length_histograms = ibd$histograms)
+  tables <- list(relationship_timeseries_statistics = relationship.statistics)
   for (name in names(tables)) nanoparquet::write_parquet(tables[[name]],
     file.path(output.dir, paste0(name, ".parquet")), compression = "snappy")
   for (name in names(relationship.plots)) {
@@ -54,19 +48,9 @@ analyze.degree.batch <- function(batch.dir, width = 1400L, height = 800L,
     ggplot2::ggsave(file.path(output.dir, paste0(name, ".png")), plot,
       width = 13, height = 8, dpi = 150, bg = "white")
   }
-  for (combination in names(ibd.plots)) {
-    for (name in names(ibd.plots[[combination]])) {
-      plot <- ibd.plots[[combination]][[name]]
-      path <- file.path(output.dir, combination, name)
-      saveRDS(plot, paste0(path, ".rds"))
-      ggplot2::ggsave(paste0(path, ".png"), plot, width = 13,
-        height = max(8, 3 * ceiling(length(unique(plot$data$generation)) / 2)),
-        dpi = 150, bg = "white")
-    }
-  }
   message("Analysis directory: ", output.dir)
   list(output.dir = output.dir, summaries = summaries, plots = plots,
     statistics = statistics, comparison.plots = comparisons,
     relationship.statistics = relationship.statistics,
-    relationship.plots = relationship.plots, ibd = ibd, ibd.plots = ibd.plots)
+    relationship.plots = relationship.plots)
 }
